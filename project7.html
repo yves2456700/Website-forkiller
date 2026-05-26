@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>    
+    <meta charset="UTF-8">    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">    
+    <title>Welcome Back</title>
+    
+    <style>        
+        /* ==========================================
+           1. GLOBAL STYLES & CANVAS
+           ========================================== */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            perspective: 1000px; /* Enables 3D space for the card tilt */
+        }
+
+        /* Confetti canvas overlay layer */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Allows clicking through the canvas */
+            z-index: 999;
+        }
+
+        /* ==========================================
+           2. THE CARD CONTAINER (Internal CSS)
+           ========================================== */
+        .login-card {                
+            width: 320px;                
+            padding: 40px 30px;
+            box-sizing: border-box;
+            background-color: #ffffff;                
+            border-radius: 16px; 
+            box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.08); 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            
+            /* 3D Properties */
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease, opacity 0.8s ease, box-shadow 0.3s ease;
+            
+            /* Initial state for our custom load animation */
+            opacity: 0;
+            transform: translateY(30px);
+        }    
+
+        .login-card.loaded {
+            opacity: 1;
+            transform: translateY(0px);
+        }
+
+        /* ==========================================
+           3. GREETING ZONE
+           ========================================== */
+        .greeting {
+            margin-bottom: 24px;
+            text-align: center;
+            transform: translateZ(25px); /* Pushes header out in 3D space */
+        }
+        
+        .greeting h2 {
+            margin: 0 0 8px 0;
+            color: #333333;
+            font-size: 24px;
+        }
+
+        /* ==========================================
+           4. FORM INPUTS & INTERACTION
+           ========================================== */
+        .form-group {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            transform: translateZ(15px);
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            box-sizing: border-box;
+            font-size: 14px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            outline: none;
+            transition: all 0.3s ease, opacity 0.6s ease, transform 0.6s ease; 
+            
+            /* Initial state for staggered entry */
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        input.animate-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        input:focus {
+            background-color: #ffffff;
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.15);
+        }
+
+        /* ==========================================
+           5. ACTION BUTTON
+           ========================================== */
+        #button {                
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            background-color: #4a90e2;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease, opacity 0.6s ease, transform 0.6s ease;
+            
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        #button.animate-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #button:hover {
+            background-color: #357abd;
+            transform: translateY(-2px) translateZ(5px); 
+            box-shadow: 0 6px 15px rgba(24, 30, 36, 0.35);
+        }
+        
+        #button:active {
+            transform: translateY(1px); 
+        }
+
+        a {
+            text-decoration: none;
+            width: 100%;
+        }
+
+        /* ==========================================
+           6. FIXED TIME FOOTER
+           ========================================== */
+        footer {
+            position: absolute;
+            bottom: 20px;
+            text-align: center;
+            width: 100%;
+            opacity: 0;
+            transition: opacity 1s ease 0.5s;
+        }
+
+        footer.loaded {
+            opacity: 1;
+        }
+
+        footer p {
+            margin: 4px 0;
+            font-size: 13px;
+            color: #666666;
+            font-weight: 500;
+        }
+
+        #dynamic-time {
+            color: #4a90e2;
+            font-family: monospace;
+            font-size: 14px;
+        }
+    </style>    
+</head>
+<body background="c:\Users\COLLEGEAPPECREMERARU\Desktop\l3 swd\niyonshuti yves\photo\Miami, FL (3).jpg">    
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="login-card" id="card">
+        <div class="greeting">
+            <h2 id="dynamic-greeting">Welcome back</h2>
+        </div>
+
+        <div class="form-group">
+            <input type="text" placeholder="Your username" id="username">
+            <input type="password" name="password" id="password" placeholder="Your password">
+            
+            <a href="project4.html" id="submit-link"> 
+                <button type="submit" id="button">Sign In</button>
+            </a>    
+        </div>
+    </div>    
+
+    <footer id="footer">
+        <p id="dynamic-greeting-footer">Loading greeting...</p>
+        <p id="dynamic-time">Loading local time...</p>
+    </footer>
+
+    <script>
+        /* -------------------------------------------
+           A. TIME & REFRESH LOGIC
+           ------------------------------------------- */
+        function updateRwandaTime() {
+            const options = {
+                timeZone: 'Africa/Kigali',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+
+            const kigaliTimeString = new Date().toLocaleDateString('en-US', {
+                timeZone: 'Africa/Kigali',
+                hour: 'numeric',
+                hour12: false
+            });
+            
+            const parts = kigaliTimeString.split(',');
+            const rwandaHour = parts[1] ? parseInt(parts[1].trim()) : new Date().getHours();
+            const timeString = new Date().toLocaleTimeString('en-US', options);
+            
+            let greetingText = "Welcome back";
+            if (rwandaHour < 12) {
+                greetingText = "Mwaramutse / Good morning";
+            } else if (rwandaHour < 17) {
+                greetingText = "Mwiriwe / Good afternoon";
+            } else {
+                greetingText = "Mwiriwe / Good evening";
+            }
+
+            document.getElementById('dynamic-greeting-footer').innerText = greetingText;
+            document.getElementById('dynamic-time').innerText = `Kigali Local Time: ${timeString}`;
+        }
+
+        updateRwandaTime();
+        setInterval(updateRwandaTime, 1000);
+
+
+        /* -------------------------------------------
+           B. CUSTOM IN-HOUSE ANIMATIONS (Page Load)
+           ------------------------------------------- */
+        window.addEventListener('DOMContentLoaded', () => {
+            const card = document.getElementById('card');
+            const footer = document.getElementById('footer');
+            const inputs = document.querySelectorAll('input, #button');
+
+            // Fade/Slide up main card
+            setTimeout(() => {
+                card.classList.add('loaded');
+            }, 100);
+
+            // Stagger input arrivals sequentially
+            inputs.forEach((element, index) => {
+                setTimeout(() => {
+                    element.classList.add('animate-in');
+                }, 300 + (index * 150)); // Delays each item slightly after the last
+            });
+
+            // Fade in footer at the end
+            setTimeout(() => {
+                footer.classList.add('loaded');
+            }, 800);
+        });
+
+
+        /* -------------------------------------------
+           C. MANUALLY CALCULATED 3D PARALLAX TILT
+           ------------------------------------------- */
+        const cardElement = document.getElementById('card');
+
+        cardElement.addEventListener('mousemove', (e) => {
+            const cardRect = cardElement.getBoundingClientRect();
+            
+            // Find absolute center points of the card layout
+            const cardCenterX = cardRect.left + cardRect.width / 2;
+            const cardCenterY = cardRect.top + cardRect.height / 2;
+            
+            // Find distance from mouse pointer to card center axis
+            const mouseX = e.clientX - cardCenterX;
+            const mouseY = e.clientY - cardCenterY;
+            
+            // Calculate rotational degrees based on mouse limits
+            const maxTilt = 15; 
+            const tiltX = ((mouseY / (cardRect.height / 2)) * maxTilt * -1).toFixed(2);
+            const tiltY = ((mouseX / (cardRect.width / 2)) * maxTilt).toFixed(2);
+
+            // Apply interactive matrix transformations
+            cardElement.style.transform = `rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale3d(1.02, 1.02, 1.02)`;
+            cardElement.style.boxShadow = `${-tiltY * 1.5}px ${tiltX * 1.5}px 40px rgba(0,0,0,0.15)`;
+        });
+
+        // Reset elements smoothly to baseline when cursor leaves card boundaries
+        cardElement.addEventListener('mouseleave', () => {
+            cardElement.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+            cardElement.style.boxShadow = '0px 10px 30px rgba(0, 0, 0, 0.08)';
+            cardElement.style.transition = 'transform 0.5s ease, box-shadow 0.5s ease';
+        });
+
+        cardElement.addEventListener('mouseenter', () => {
+            cardElement.style.transition = 'transform 0.1s ease'; // Snappy responsiveness on focus
+        });
+
+
+        /* -------------------------------------------
+           D. CANVAS ENGINE CONFETTI BLAST & REDIRECT
+           ------------------------------------------- */
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createConfetti() {
+            const colors = ['#4a90e2', '#357abd', '#a3c2f0', '#f5f7fa'];
+            for (let i = 0; i < 100; i++) {
+                particles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height * 0.6,
+                    radius: Math.random() * 4 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedX: Math.random() * 10 - 5,
+                    speedY: Math.random() * -15 - 5,
+                    gravity: 0.4,
+                    opacity: 1
+                });
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, index) => {
+                p.speedY += p.gravity;
+                p.x += p.speedX;
+                p.y += p.speedY;
+                p.opacity -= 0.015;
+
+                ctx.beginPath();
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.opacity;
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (p.opacity <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+            if (particles.length > 0) {
+                requestAnimationFrame(animateConfetti);
+            }
+        }
+
+        document.getElementById('submit-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            const destination = this.getAttribute('href');
+
+            // Fire custom internal confetti particle physics
+            createConfetti();
+            animateConfetti();
+
+            // Redirect user after the visual blast finishes expanding
+            setTimeout(() => {
+                window.location.href = destination;
+            }, 100);
+        });
+    </script>
+</body>
+</html>
